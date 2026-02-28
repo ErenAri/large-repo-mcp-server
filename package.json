@@ -1,0 +1,33 @@
+{
+  "name": "large-repo-mcp-server",
+  "version": "1.1.0",
+  "description": "High-performance MCP server for large repositories using ripgrep",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "large-repo-mcp": "dist/server.js"
+  },
+  "main": "dist/server.js",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "clean": "node -e \"const fs=require('node:fs');fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-test',{recursive:true,force:true});\"",
+    "build": "npm run -s clean && tsc -p tsconfig.build.json",
+    "dev": "ts-node server.ts",
+    "prestart": "npm run -s build",
+    "start": "node dist/server.js",
+    "test": "npm run -s build && tsc -p tsconfig.json --noEmit false --outDir dist-test --sourceMap && node --test dist-test/test/**/*.test.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "prepack": "npm run -s build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.2"
+  }
+}
