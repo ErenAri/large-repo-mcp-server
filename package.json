@@ -1,6 +1,6 @@
 {
   "name": "large-repo-mcp-server",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "High-performance MCP server for large repositories using ripgrep",
   "license": "MIT",
   "engines": {
@@ -23,10 +23,18 @@
     "start": "node dist/server.js",
     "test": "npm run -s build && tsc -p tsconfig.json --noEmit false --outDir dist-test --sourceMap && node --test dist-test/test/**/*.test.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,json,md}\"",
     "prepack": "npm run -s build"
   },
   "devDependencies": {
     "@types/node": "^22.10.1",
+    "@typescript-eslint/eslint-plugin": "^8.56.1",
+    "@typescript-eslint/parser": "^8.56.1",
+    "eslint": "^10.0.2",
+    "prettier": "^3.8.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.2"
   }
