@@ -73,6 +73,7 @@ const PYTHON_PROJECT_FILES = [
   "manage.py"
 ];
 const ALLOWED_COMMANDS = new Set(["rg"]);
+const activeChildren = new Set<ReturnType<typeof spawn>>();
 const LOG_LEVEL_ORDER: Record<LogLevel, number> = {
   error: 0,
   warn: 1,
@@ -372,12 +373,17 @@ function spawnAllowed(command: string, args: string[]) {
   if (!ALLOWED_COMMANDS.has(command)) {
     throw new Error(`Command '${command}' is not allowed`);
   }
-  return spawn(command, args, {
+  const child = spawn(command, args, {
     cwd: REPO_ROOT,
     shell: false,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"]
   });
+  activeChildren.add(child);
+  child.on("close", () => {
+    activeChildren.delete(child);
+  });
+  return child;
 }
 
 type BoundedCollectionState = {
@@ -745,7 +751,19 @@ async function symbolSearch(rawArgs: unknown): Promise<unknown> {
 
   args.push("--", symbolPattern, ".");
 
-  const searchResult = await runRgJsonSearch(args, maxMatches);
+  let searchResult;
+  try {
+    searchResult = await runRgJsonSearch(args, maxMatches);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/pcre2/i.test(message)) {
+      throw new Error(
+        "symbol_search requires ripgrep compiled with PCRE2 support. " +
+        "Install a PCRE2-enabled build of ripgrep (e.g. `brew install ripgrep` or `cargo install ripgrep --features pcre2`)."
+      );
+    }
+    throw error;
+  }
   return addToolMetadata(
     {
       repoRoot: normalizePathForOutput(REPO_ROOT),
@@ -853,7 +871,7 @@ async function listFiles(rawArgs: unknown): Promise<unknown> {
         processFileLine(stdoutRemainder);
       }
 
-      const acceptable = code === 0 || completedByLimit || state.timedOut;
+      const acceptable = code === 0 || code === 1 || completedByLimit || state.timedOut;
       if (!acceptable) {
         reject(new Error(stderr.trim() || `rg exited with code ${String(code)}`));
         return;
@@ -1048,6 +1066,7 @@ async function handleRequest(request: JsonRpcRequest): Promise<unknown> {
 }
 
 let incomingBuffer = Buffer.alloc(0);
+let incomingChunks: Buffer[] = [];
 let processing = false;
 let pendingProcess = false;
 let endOfInput = false;
@@ -1120,7 +1139,18 @@ async function processBody(body: string): Promise<void> {
   }
 }
 
+function consolidateIncomingBuffer(): void {
+  if (incomingChunks.length === 0) {
+    return;
+  }
+  incomingBuffer = incomingBuffer.length > 0
+    ? Buffer.concat([incomingBuffer, ...incomingChunks])
+    : Buffer.concat(incomingChunks);
+  incomingChunks = [];
+}
+
 async function processIncomingBuffer(): Promise<void> {
+  consolidateIncomingBuffer();
   while (true) {
     const headerEnd = incomingBuffer.indexOf("\r\n\r\n");
     if (headerEnd === -1) {
@@ -1181,7 +1211,7 @@ async function scheduleProcess(): Promise<void> {
     sendError(null, -32603, message);
   } finally {
     processing = false;
-    if (endOfInput && incomingBuffer.length === 0) {
+    if (endOfInput && incomingBuffer.length === 0 && incomingChunks.length === 0) {
       process.exit(0);
     }
   }
@@ -1200,7 +1230,7 @@ export function startServer(): void {
   });
 
   process.stdin.on("data", (chunk: Buffer) => {
-    incomingBuffer = Buffer.concat([incomingBuffer, chunk]);
+    incomingChunks.push(chunk);
     void scheduleProcess();
   });
 
@@ -1214,6 +1244,24 @@ export function startServer(): void {
       message: error instanceof Error ? error.message : String(error)
     });
     process.exit(1);
+  });
+
+  const killActiveChildren = (): void => {
+    for (const child of activeChildren) {
+      if (!child.killed) {
+        child.kill();
+      }
+    }
+  };
+
+  process.on("exit", killActiveChildren);
+  process.on("SIGTERM", () => {
+    killActiveChildren();
+    process.exit(0);
+  });
+  process.on("SIGINT", () => {
+    killActiveChildren();
+    process.exit(0);
   });
 }
 

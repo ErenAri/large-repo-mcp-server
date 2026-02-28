@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 - 2026-02-28
+
+- Updated README content and packaging docs.
+- Added lint/format tooling (`eslint`, `prettier`) and npm scripts.
+- Improved server process lifecycle handling by tracking/killing active child processes on shutdown.
+- Improved stdin framing buffer handling by batching incoming chunks before parsing.
+- Added a clearer `symbol_search` error message when ripgrep lacks PCRE2 support.
+
 ## 1.1.0 - 2026-02-28
 
 - Standardized packaging for compiled runtime (`node dist/server.js`) and CLI bin `large-repo-mcp`.

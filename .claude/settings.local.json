@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(npm run typecheck:*)",
+      "Bash(npm test:*)",
+      "Bash(rg:*)",
+      "Bash(git stash:*)",
+      "Bash(node -e:*)",
+      "Bash(command -v rg:*)",
+      "Bash(where.exe:*)",
+      "Bash(npm run build:*)",
+      "Bash(npx eslint:*)"
+    ]
+  }
+}
